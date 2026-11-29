@@ -7,7 +7,7 @@ pipeline {
         SONAR_SERVER_NAME     = 'sonarqube-env'
         SONAR_SCANNER_TOOL    = 'sonar-scanner'
         GIT_CREDENTIALS_ID    = 'github-cred'
-        MANIFEST_REPO         = 'https://github.com/adhil6407/foodista-pipeline.git'
+        MANIFEST_REPO         = 'https://github.com/suficapz/foodista.git'
         MANIFEST_BRANCH       = 'main'
     }
 
@@ -81,7 +81,7 @@ pipeline {
                                 rm -rf ./* ./.git
 
                                 git clone \
-                                    https://\${GH_USER}:\${GH_TOKEN}@github.com/adhil6407/foodista-pipeline.git \
+                                    https://\${GH_USER}:\${GH_TOKEN}@github.com/suficapz/foodista.git \
                                     .
 
                                 git checkout ${MANIFEST_BRANCH}
@@ -95,8 +95,8 @@ pipeline {
                                 sed -i '/name: foodista/{n;s|image:.*|image: ${DOCKER_IMAGE}:${env.BUILD_NUMBER}|}' \
                                     foodista/manifests/deployment.yaml
 
-                                git config user.name "adhil6407"
-                                git config user.email "adhilzaed@gmail.com"
+                                git config user.name "suficapz"
+                                git config user.email "sufiyanathikal@gmail.com"
 
                                 git add foodista/manifests/deployment.yaml
 
