@@ -83,12 +83,12 @@ pipeline {
                         )
                     ]) {
                         sh """
-                            sed -i 's|image: IMAGE_PLACEHOLDER|image: ${DOCKER_IMAGE}:${env.BUILD_NUMBER}|' manifests/deployment.yaml
+                            sed -i 's|image: IMAGE_PLACEHOLDER|image: ${DOCKER_IMAGE}:${env.BUILD_NUMBER}|' manifests/Deployment.yaml
 
                             git config user.name "suficapz"
                             git config user.email "sufiyanathikal@gamil.com"
 
-                            git add manifests/deployment.yaml
+                            git add manifests/Deployment.yaml
 
                             if ! git diff --cached --quiet; then
                                 git commit -m "Update maker image to ${env.BUILD_NUMBER}"
