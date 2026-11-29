@@ -24,7 +24,7 @@ spec:
     spec:
       containers:
         - name: foodista
-          image: muhammedsufiyan/foodista:18
+          image: muhammedsufiyan/foodista
           imagePullPolicy: Always
           ports:
             - containerPort: 80
