@@ -1,4 +1,3 @@
-
 pipeline {
     agent any
 
@@ -16,7 +15,7 @@ pipeline {
 
         stage('Checkout Source Code') {
             steps {
-                echo 'Source code checked out successfully'
+                echo "Source code checked out successfully"
             }
         }
 
@@ -37,7 +36,7 @@ pipeline {
             }
         }
 
-        stage('Build & Post Docker Image') {
+        stage('Build & Push Docker Image') {
             steps {
                 script {
                     withCredentials([
@@ -47,22 +46,17 @@ pipeline {
                             passwordVariable: 'DOCKER_PASS'
                         )
                     ]) {
-                        sh '''
-                            set -e
-
-                            echo "$DOCKER_PASS" | docker login \
-                                -u "$DOCKER_USER" --password-stdin
+                        sh """
+                            echo "\$DOCKER_PASS" | docker login -u "\$DOCKER_USER" --password-stdin
 
                             docker build \
-                                -t "$DOCKER_USER/foodista:$BUILD_NUMBER" \
-                                -t "$DOCKER_USER/foodista:latest" \
-                                -f Dockerfile .
+                            -t ${DOCKER_IMAGE}:${env.BUILD_NUMBER} \
+                            -t ${DOCKER_IMAGE}:latest \
+                            -f Dockerfile .
 
-                            docker push "$DOCKER_USER/foodista:$BUILD_NUMBER"
-                            docker push "$DOCKER_USER/foodista:latest"
-
-                            docker logout
-                        '''
+                            docker push ${DOCKER_IMAGE}:${env.BUILD_NUMBER}
+                            docker push ${DOCKER_IMAGE}:latest
+                        """
                     }
                 }
             }
@@ -70,49 +64,40 @@ pipeline {
 
         stage('Update Manifest Repo') {
             steps {
-                script {
-                    dir('manifest-workspace') {
+                dir('manifest-workspace') {
 
-                        deleteDir()
+                    checkout([
+                        $class: 'GitSCM',
+                        branches: [[name: "*/${MANIFEST_BRANCH}"]],
+                        userRemoteConfigs: [[
+                            credentialsId: "${GIT_CREDENTIALS_ID}",
+                            url: "${MANIFEST_REPO}"
+                        ]]
+                    ])
 
-                        withCredentials([
-                            usernamePassword(
-                                credentialsId: "${GIT_CREDENTIALS_ID}",
-                                usernameVariable: 'GH_USER',
-                                passwordVariable: 'GH_TOKEN'
-                            )
-                        ]) {
+                    withCredentials([
+                        usernamePassword(
+                            credentialsId: "${GIT_CREDENTIALS_ID}",
+                            usernameVariable: 'GIT_USERNAME',
+                            passwordVariable: 'GIT_TOKEN'
+                        )
+                    ]) {
+                        sh """
+                            sed -i 's|image: IMAGE_PLACEHOLDER|image: ${DOCKER_IMAGE}:${env.BUILD_NUMBER}|' manifests/deployment.yaml
 
-                            sh '''
-                                set -e
+                            git config user.name "suficapz"
+                            git config user.email "sufiyanathikal@gamil.com"
 
-                                git clone \
-                                    "https://${GH_USER}:${GH_TOKEN}@github.com/suficapz/foodista.git" \
-                                    .
+                            git add manifests/deployment.yaml
 
-                                git checkout "$MANIFEST_BRANCH"
+                            if ! git diff --cached --quiet; then
+                                git commit -m "Update maker image to ${env.BUILD_NUMBER}"
 
-                                echo "Repository files:"
-                                find . -name Deployment.yaml
-
-                                test -f foodista/manifests/Deployment.yaml
-
-                                sed -i "/name: foodista/{n;s|image:.*|image: ${DOCKER_IMAGE}:${BUILD_NUMBER}|;}" \
-                                    foodista/manifests/Deployment.yaml
-
-                                git config user.name "suficapz"
-                                git config user.email "sufiyanathikal@gmail.com"
-
-                                git add foodista/manifests/Deployment.yaml
-
-                                if ! git diff --cached --quiet; then
-                                    git commit -m "Update foodista image to ${BUILD_NUMBER} [skip ci]"
-                                    git push origin "$MANIFEST_BRANCH"
-                                else
-                                    echo "No changes to commit"
-                                fi
-                            '''
-                        }
+                                git push https://\${GIT_USERNAME}:\${GIT_TOKEN}@github.com/suficapz/foodista.git HEAD:${MANIFEST_BRANCH}
+                            else
+                                echo "No manifest changes to commit"
+                            fi
+                        """
                     }
                 }
             }
@@ -121,11 +106,11 @@ pipeline {
 
     post {
         success {
-            echo 'Pipeline executed successfully!'
+            echo 'Pipeline executed successfully! Manifest repo updated with new image tag.'
         }
 
         failure {
-            echo 'Pipeline failed. Check the stage logs.'
+            echo 'Pipeline failed. Please review the stage logs above.'
         }
     }
 }
