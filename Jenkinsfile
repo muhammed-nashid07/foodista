@@ -90,15 +90,15 @@ pipeline {
                                 ls -la
 
                                 echo "Searching for deployment.yaml:"
-                                find . -name deployment.yaml
+                                find . -name Deployment.yaml
 
                                 sed -i '/name: foodista/{n;s|image:.*|image: ${DOCKER_IMAGE}:${env.BUILD_NUMBER}|}' \
-                                    foodista/manifests/deployment.yaml
+                                    foodista/manifests/Deployment.yaml
 
                                 git config user.name "suficapz"
                                 git config user.email "sufiyanathikal@gmail.com"
 
-                                git add foodista/manifests/deployment.yaml
+                                git add foodista/manifests/Deployment.yaml
 
                                 git commit \
                                     -m "chore(manifest): update foodista image tag to ${env.BUILD_NUMBER} [skip ci]" \
