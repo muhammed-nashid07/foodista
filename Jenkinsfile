@@ -1,3 +1,4 @@
+
 pipeline {
     agent any
 
@@ -15,7 +16,7 @@ pipeline {
 
         stage('Checkout Source Code') {
             steps {
-                echo "passed"
+                echo 'Source code checked out successfully'
             }
         }
 
@@ -25,10 +26,12 @@ pipeline {
                     def scannerHome = tool "${SONAR_SCANNER_TOOL}"
 
                     withSonarQubeEnv("${SONAR_SERVER_NAME}") {
-                        sh "${scannerHome}/bin/sonar-scanner \
+                        sh """
+                            ${scannerHome}/bin/sonar-scanner \
                             -Dsonar.projectKey=foodista-key \
-                            -Dsonar.projectName='foodista-project' \
-                            -Dsonar.sources=."
+                            -Dsonar.projectName=foodista-project \
+                            -Dsonar.sources=.
+                        """
                     }
                 }
             }
@@ -44,18 +47,22 @@ pipeline {
                             passwordVariable: 'DOCKER_PASS'
                         )
                     ]) {
+                        sh '''
+                            set -e
 
-                        sh """
-                            echo "\$DOCKER_PASS" | docker login -u "\$DOCKER_USER" --password-stdin
+                            echo "$DOCKER_PASS" | docker login \
+                                -u "$DOCKER_USER" --password-stdin
 
                             docker build \
-                                -t ${DOCKER_IMAGE}:${env.BUILD_NUMBER} \
-                                -t ${DOCKER_IMAGE}:latest \
-                                -f foodista/Dockerfile foodista
+                                -t "$DOCKER_USER/foodista:$BUILD_NUMBER" \
+                                -t "$DOCKER_USER/foodista:latest" \
+                                -f Dockerfile .
 
-                            docker push ${DOCKER_IMAGE}:${env.BUILD_NUMBER}
-                            docker push ${DOCKER_IMAGE}:latest
-                        """
+                            docker push "$DOCKER_USER/foodista:$BUILD_NUMBER"
+                            docker push "$DOCKER_USER/foodista:latest"
+
+                            docker logout
+                        '''
                     }
                 }
             }
@@ -64,8 +71,9 @@ pipeline {
         stage('Update Manifest Repo') {
             steps {
                 script {
-
                     dir('manifest-workspace') {
+
+                        deleteDir()
 
                         withCredentials([
                             usernamePassword(
@@ -75,24 +83,21 @@ pipeline {
                             )
                         ]) {
 
-                            sh """
-                                echo "Cloning manifest repository..."
-
-                                rm -rf ./* ./.git
+                            sh '''
+                                set -e
 
                                 git clone \
-                                    https://\${GH_USER}:\${GH_TOKEN}@github.com/suficapz/foodista.git \
+                                    "https://${GH_USER}:${GH_TOKEN}@github.com/suficapz/foodista.git" \
                                     .
 
-                                git checkout ${MANIFEST_BRANCH}
+                                git checkout "$MANIFEST_BRANCH"
 
-                                echo "Manifest repository contents:"
-                                ls -la
-
-                                echo "Searching for deployment.yaml:"
+                                echo "Repository files:"
                                 find . -name Deployment.yaml
 
-                                sed -i '/name: foodista/{n;s|image:.*|image: ${DOCKER_IMAGE}:${env.BUILD_NUMBER}|}' \
+                                test -f foodista/manifests/Deployment.yaml
+
+                                sed -i "/name: foodista/{n;s|image:.*|image: ${DOCKER_IMAGE}:${BUILD_NUMBER}|;}" \
                                     foodista/manifests/Deployment.yaml
 
                                 git config user.name "suficapz"
@@ -100,12 +105,13 @@ pipeline {
 
                                 git add foodista/manifests/Deployment.yaml
 
-                                git commit \
-                                    -m "chore(manifest): update foodista image tag to ${env.BUILD_NUMBER} [skip ci]" \
-                                    || echo "No changes to commit"
-
-                                git push origin ${MANIFEST_BRANCH}
-                            """
+                                if ! git diff --cached --quiet; then
+                                    git commit -m "Update foodista image to ${BUILD_NUMBER} [skip ci]"
+                                    git push origin "$MANIFEST_BRANCH"
+                                else
+                                    echo "No changes to commit"
+                                fi
+                            '''
                         }
                     }
                 }
@@ -114,13 +120,12 @@ pipeline {
     }
 
     post {
-
         success {
-            echo 'Pipeline executed successfully! Manifest repo updated with new image tag.'
+            echo 'Pipeline executed successfully!'
         }
 
         failure {
-            echo 'Pipeline failed. Please review the stage logs above.'
+            echo 'Pipeline failed. Check the stage logs.'
         }
     }
 }
