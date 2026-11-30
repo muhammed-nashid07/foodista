@@ -3,11 +3,11 @@ pipeline {
 
     environment {
         DOCKER_CREDENTIALS_ID = 'docker-cred'
-        DOCKER_IMAGE          = 'muhammedsufiyan/foodista'
-        SONAR_SERVER_NAME     = 'sonarqube-env'
+        DOCKER_IMAGE          = 'muhammednashid/foodista'
+        SONAR_SERVER_NAME     = 'sonarqube_env'
         SONAR_SCANNER_TOOL    = 'sonar-scanner'
         GIT_CREDENTIALS_ID    = 'github-cred'
-        MANIFEST_REPO         = 'https://github.com/suficapz/foodista.git'
+        MANIFEST_REPO         = 'https://github.com/muhammed-nashid07/foodista.git'
         MANIFEST_BRANCH       = 'main'
     }
 
@@ -85,15 +85,15 @@ pipeline {
                         sh """
                             sed -i 's|image: IMAGE_PLACEHOLDER|image: ${DOCKER_IMAGE}:${env.BUILD_NUMBER}|' manifests/Deployment.yaml
 
-                            git config user.name "suficapz"
-                            git config user.email "sufiyanathikal@gamil.com"
+                            git config user.name "muhammed-nashid07"
+                            git config user.email "muhammadnashid25@gmail.com"
 
                             git add manifests/Deployment.yaml
 
                             if ! git diff --cached --quiet; then
                                 git commit -m "Update maker image to ${env.BUILD_NUMBER}"
 
-                                git push https://\${GIT_USERNAME}:\${GIT_TOKEN}@github.com/suficapz/foodista.git HEAD:${MANIFEST_BRANCH}
+                                git push https://\${GIT_USERNAME}:\${GIT_TOKEN}@github.com/muhammed-nashid07/foodista.git HEAD:${MANIFEST_BRANCH}
                             else
                                 echo "No manifest changes to commit"
                             fi
